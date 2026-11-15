@@ -41,6 +41,10 @@ python main.py search "cheque dishonour Section 138 NI Act" --k 5
 python main.py search "\"dying declaration\" conviction of husband for murder of wife" --mode dense
 python main.py search "anticipatory bail economic offence" --mode hybrid --alpha 0.6
 
+# web demo: search, see the ranked judgments, rate the ranking (http://127.0.0.1:8000)
+python main.py serve
+python main.py feedback                                   # summary of the collected ratings
+
 # evaluation: BM25 vs InLegalBERT dense vs hybrid (writes results/)
 python main.py evaluate
 
@@ -59,7 +63,10 @@ Commands inside interactive mode:
 | `:fusion rrf` | Reciprocal Rank Fusion instead of weighted score fusion |
 | `:k 10` | number of judgments to show |
 | `:compare <query>` | top-k from BM25, dense and hybrid side by side |
+| `:feedback` | Mean Feedback Score so far, per retriever and query type |
 | `:quit` | exit |
+
+After each search you are asked to rate the ranking (Enter skips; `--no-feedback` turns it off).
 
 Query tips: put exact phrases in `"quotes"`. Cite sections any way you like (`u/s 302 IPC`,
 `Section 302 of the Indian Penal Code`, `S. 302 IPC`); they all normalize to `sec_302_ipc`.
@@ -89,8 +96,19 @@ Output files: `metrics.csv`, `metrics.json`, `results.md` (tables for the report
 `per_query_best_method.csv`, `mrr_by_method.png`, `hit10_and_drm.png` and `best_config.json`.
 `main.py` automatically uses the best hybrid alpha found by `evaluate`.
 
+### User feedback on rankings (`legal_ir/feedback.py`, `legal_ir/webapp.py`)
+
+After a search the user rates the whole ranking: **0** (bad), **0.25**, **0.5**, **0.75**, **1** (best:
+the wanted judgment is at the top). This works in the terminal (`python main.py`) and in the web demo
+(`python main.py serve`; `/?q=<query>` opens it with a search already run). Each rating is appended to
+`feedback/feedback.jsonl` with the query, its type, the retriever setting (mode / alpha / fusion) and the
+judgments shown. `python main.py feedback` reports the **Mean Feedback Score** `MFS = (1/N)·Σ rᵢ` and the
+satisfaction rate (share of ratings ≥ 0.75), overall, per retriever and per query type. Offline metrics
+need a known gold judgment, but these ratings work on real queries that have none.
+
 ## 4. Useful flags
 
 `--device cpu|cuda|mps` · `--batch-size 16` (lower it if you run out of memory) · `--no-sac`
 (index plain passages) · `--pooling cls` · `--max-queries 300` (faster evaluation) · `--quick`
-(skip the plain/no-SAC ablation) · `--json` (machine-readable search output)
+(skip the plain/no-SAC ablation) · `--json` (machine-readable search output) · `--port 8000`
+(web demo) · `--feedback-file PATH` · `--no-feedback`
