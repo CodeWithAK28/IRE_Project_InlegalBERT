@@ -1,11 +1,11 @@
 # Legal IR Project: InLegalBERT Dense + Hybrid Retrieval
 
 You type a legal query. The system returns the matching Supreme Court judgments from the
-IndicLegalQA corpus (Krish's preprocessed output: 9,986 passages from 1,253 judgments). For each
+IndicLegalQA corpus (preprocessed output: 9,986 passages from 1,253 judgments). For each
 judgment it also shows the passages that matched.
 
 ```
-query ──► query processing (Krish's rules: citations, "phrases", stop words)
+query ──► query processing (rules: citations, "phrases", stop words)
             │
             ├──► InLegalBERT dense  (cosine on mean-pooled embeddings)  ┐
             └──► BM25 sparse        (unigrams + bigrams + sec_302_ipc)  ┴─► hybrid fusion ─► best passage per judgment ─► ranked judgments
@@ -20,7 +20,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Put Krish's file at `data/IndicLegalQA_preprocessed.json`. A copy is already included.
+Put preprocessed file at `data/IndicLegalQA_preprocessed.json`. A copy is already included.
 You can also pass `--data path/to/legal_entities_lookup.csv`.
 
 The first run downloads InLegalBERT (`law-ai/InLegalBERT`, about 440 MB) from HuggingFace.
@@ -68,10 +68,10 @@ Query tips: put exact phrases in `"quotes"`. Cite sections any way you like (`u/
 
 | Step | File | What it does |
 |---|---|---|
-| Query and text processing | `legal_ir/text_utils.py` | Follows Krish's plan: citation normalization (`u/s 304B & 498A of the IPC` → `sec_304b_ipc sec_498a_ipc`), `Order VII Rule 11` → `order_7_rule_11`, `Article 226` → `art_226`, "quoted" phrase tokens, legal stop words, unigrams + bigrams, abbreviation expansion for the dense query (`IPC` → `IPC (Indian Penal Code)`, as in `answer_enriched`) |
+| Query and text processing | `legal_ir/text_utils.py` | Follows preprocessing plan: citation normalization (`u/s 304B & 498A of the IPC` → `sec_304b_ipc sec_498a_ipc`), `Order VII Rule 11` → `order_7_rule_11`, `Article 226` → `art_226`, "quoted" phrase tokens, legal stop words, unigrams + bigrams, abbreviation expansion for the dense query (`IPC` → `IPC (Indian Penal Code)`, as in `answer_enriched`) |
 | Corpus + **SAC** | `legal_ir/corpus.py` | One passage per answer. Each passage is prefixed with a ~150-character fingerprint of its judgment (case name, year, statutes, main issue). This is **Summary-Augmented Chunking** from the base paper. |
 | Dense | `legal_ir/dense.py` | InLegalBERT, mean pooling, L2-normalized, cosine similarity, embeddings cached |
-| Sparse | `legal_ir/sparse.py` | Okapi BM25 (k1=1.5, b=0.75) on the same tokens. Salman's BM25 can replace it if it exposes `scores(tokens) -> np.ndarray`. |
+| Sparse | `legal_ir/sparse.py` | Okapi BM25 (k1=1.5, b=0.75) on the same tokens. BM25 can replace it if it exposes `scores(tokens) -> np.ndarray`. |
 | Hybrid | `legal_ir/retriever.py` | Top-200 candidates from each retriever, min-max normalized, `alpha·dense + (1−alpha)·bm25` (or RRF). Adds a citation boost when the query's section numbers are cited in a judgment and a phrase boost for exact quoted phrases. Passages are then aggregated to judgments by MaxP (best passage score). |
 | Evaluation | `legal_ir/evaluate.py` | Held-out 20% of the dataset questions (seed 42; questions are never indexed) |
 | Fine-tuning (optional) | `legal_ir/finetune.py` | Contrastive (InfoNCE) training on the train questions only. Passages from the same judgment are masked so they are not counted as negatives. |
