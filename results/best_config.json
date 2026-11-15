@@ -1,0 +1,6 @@
+{
+  "alpha": 0.3,
+  "fusion": "minmax",
+  "method": "Hybrid a=0.3 [SAC]",
+  "mrr@10": 0.751093107915842
+}
