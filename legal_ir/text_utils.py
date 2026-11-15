@@ -1,7 +1,7 @@
 """
 Query / document text processing for legal IR.
 
-Follows the team's preprocessing plan (Krish's notes):
+Follows the team's preprocessing plan:
   * unigrams for short typed words
   * phrase tokens  -> text inside "double quotes" is kept as an exact phrase
   * citation normalisation -> "u/s 304B & 498A of the IPC" -> sec_304b_ipc sec_498a_ipc

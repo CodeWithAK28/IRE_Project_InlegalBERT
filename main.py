@@ -10,7 +10,7 @@ Legal IR project - InLegalBERT dense + hybrid (dense + BM25) retrieval
     python main.py finetune --epochs 1              # optional: adapt InLegalBERT to legal QA
     python main.py evaluate --model models/inlegalbert-legalqa
 
-Data: put Krish's file at data/IndicLegalQA_preprocessed.json (or pass --data path; .json or .csv).
+Data: put preprocessing files at data/IndicLegalQA_preprocessed.json (or pass --data path; .json or .csv).
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def _find_data(path: str | None) -> Path:
     cands = sorted((ROOT / "data").glob("*IndicLegalQA*.json")) + sorted((ROOT / "data").glob("*legal_entities_lookup*.csv"))
     if cands:
         return cands[0]
-    sys.exit(f"Data file not found. Put Krish's IndicLegalQA_preprocessed.json in {ROOT/'data'} or pass --data PATH")
+    sys.exit(f"Data file not found. Put IndicLegalQA_preprocessed.json in {ROOT/'data'} or pass --data PATH")
 
 
 def _encoder(args):
@@ -176,7 +176,7 @@ def cmd_finetune(args):
 
 def main():
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--data", help="Krish's preprocessed file (.json or .csv)")
+    common.add_argument("--data", help="Preprocessed file (.json or .csv)")
     common.add_argument("--model", default="law-ai/InLegalBERT", help="HF model id or local folder (fine-tuned model)")
     common.add_argument("--device", default="auto", help="auto | cpu | cuda | mps")
     common.add_argument("--batch-size", type=int, default=32)

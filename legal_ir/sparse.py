@@ -2,9 +2,8 @@
 Okapi BM25 over the same preprocessed tokens (unigrams + bigrams + citation tokens).
 
 The TF-IDF / BM25 part of the project is the small implementation and it is
-here only so the hybrid retriever is self-contained.  To plug in Salman's
-scorer instead, give it the same interface:  `scores(tokens) -> np.ndarray`
-(one score per passage, in passage order).
+here only so the hybrid retriever is self-contained.    
+Give it the same interface:  `scores(tokens) -> np.ndarray`(one score per passage, in passage order).
 """
 from __future__ import annotations
 
