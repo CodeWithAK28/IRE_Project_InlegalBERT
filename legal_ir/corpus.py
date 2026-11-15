@@ -1,9 +1,9 @@
 """
-Load Krish's preprocessed IndicLegalQA output and turn it into a retrieval corpus.
+Load preprocessed IndicLegalQA output and turn it into a retrieval corpus.
 
 Unit of retrieval
 -----------------
-* passage / chunk  = one answer (Krish's `answer_enriched`) of one judgment
+* passage / chunk  = one answer (preprocessed `answer_enriched`) of one judgment
 * document         = one Supreme Court judgment (`case_name`)  <- what we finally return
 
 Summary-Augmented Chunking (SAC, from the base paper, Reuter et al. 2025)
@@ -12,7 +12,7 @@ The paper shows that retrievers often pick passages from the WRONG document
 because legal passages look alike (Document-Level Retrieval Mismatch, DRM).
 Their fix: prepend a short (~150 char) document-level "fingerprint" to every
 chunk before indexing.  We build that fingerprint for each judgment from
-Krish's columns: case name + year + statutes cited anywhere in the case + the
+preprocessed columns: case name + year + statutes cited anywhere in the case + the
 "main issue" answer, cut to ~150 characters.  No LLM call is needed.
 """
 from __future__ import annotations

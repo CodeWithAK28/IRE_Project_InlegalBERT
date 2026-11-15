@@ -99,7 +99,7 @@ court courts
 
 STOPWORDS = ENGLISH_STOPWORDS | LEGAL_STOPWORDS
 
-# Abbreviation expansion used for the DENSE query (same idea as Krish's
+# Abbreviation expansion used for the DENSE query (same idea as preprocessing
 # `answer_enriched` column: "IPC" -> "IPC (Indian Penal Code)").
 ABBREVIATIONS = {
     "IPC": "Indian Penal Code", "CrPC": "Code of Criminal Procedure",
@@ -223,7 +223,7 @@ def tokenize(text: str, add_bigrams: bool = True) -> list[str]:
 
 
 def expand_abbreviations(text: str) -> str:
-    """'IPC' -> 'IPC (Indian Penal Code)' - mirrors Krish's answer_enriched column."""
+    """'IPC' -> 'IPC (Indian Penal Code)' - mirrors preprocessing answer_enriched column."""
     return _ABBR_RE.sub(lambda m: f"{m.group(1)} ({ABBREVIATIONS[m.group(1)]})", text)
 
 
