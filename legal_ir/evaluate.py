@@ -1,5 +1,5 @@
 """
-Evaluation of BM25 vs InLegalBERT-dense vs Hybrid on IndicLegalQA (Krish's output).
+Evaluation of BM25 vs InLegalBERT-dense vs Hybrid on IndicLegalQA.
 
 Queries      : the `question` column of a held-out TEST split (20%, fixed seed).
                Questions are never indexed - only answers are - so there is no leakage.
