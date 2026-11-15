@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legal Precedent Search</title>
+<style>
+  :root {
+    --bg: #f7f6f2; --panel: #ffffff; --ink: #1f1e1b; --muted: #6b6a63; --line: #e2e0d8;
+    --accent: #1f4e79; --accent-soft: #e6eef6; --good: #1b7a4f; --bad: #b3401f; --chip: #f0efe9;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) { color-scheme: dark;
+      --bg: #161614; --panel: #1f1f1c; --ink: #ecebe6; --muted: #a3a29a; --line: #34332e;
+      --accent: #7fb2e5; --accent-soft: #1d2c3b; --good: #5cc795; --bad: #e98763; --chip: #2a2a26;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  header h1 { font: 600 24px/1.2 Georgia, "Times New Roman", serif; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+  form { display: grid; grid-template-columns: 1fr auto auto auto auto; gap: 8px; margin: 20px 0 8px; }
+  input, select, button, textarea { font: inherit; color: inherit; }
+  input[type=text], input[type=number], select, textarea { background: var(--panel); border: 1px solid var(--line);
+         border-radius: 8px; padding: 9px 11px; min-width: 0; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); padding: 9px 14px; }
+  button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+  label.alpha { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  label.alpha input { width: 64px; padding: 9px 6px; }
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; color: var(--muted); align-items: center; }
+  .examples button { padding: 3px 10px; font-size: 13px; background: var(--chip); border: none; border-radius: 999px; }
+  .qinfo { margin: 18px 0 10px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .qinfo b { color: var(--ink); font-weight: 600; }
+  code { background: var(--chip); padding: 1px 6px; border-radius: 4px; font-size: 12.5px; }
+  ol.hits { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .hit { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .hit .top { display: flex; gap: 12px; align-items: baseline; }
+  .rank { font: 600 20px/1 Georgia, serif; color: var(--accent); min-width: 28px; }
+  .name { font-weight: 600; }
+  .meta { color: var(--muted); font-size: 13px; margin: 2px 0 6px 40px; }
+  .tags { margin-left: 40px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .tags span { background: var(--accent-soft); color: var(--accent); font-size: 12px; padding: 1px 8px; border-radius: 999px; }
+  .ev { margin: 8px 0 0 40px; font-size: 14px; border-left: 3px solid var(--line); padding-left: 10px; }
+  .ev .q { color: var(--muted); font-style: italic; }
+  .rate { position: sticky; bottom: 12px; margin-top: 18px; background: var(--panel); border: 1px solid var(--line);
+          border-radius: 12px; padding: 14px 16px; box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+  .rate h2 { margin: 0 0 2px; font-size: 15px; }
+  .rate p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+  .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .scale button { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; }
+  .scale button b { font-size: 17px; }
+  .scale button span { font-size: 12px; color: var(--muted); }
+  .scale button.sel { border-color: var(--accent); background: var(--accent-soft); }
+  .rate textarea { width: 100%; margin-top: 8px; resize: vertical; min-height: 38px; }
+  .rate .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .msg { font-size: 13px; }
+  .msg.ok { color: var(--good); } .msg.err { color: var(--bad); }
+  details.summary { margin-top: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+  details.summary summary { cursor: pointer; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; }
+  td.num, th.num { text-align: right; }
+  .empty { color: var(--muted); padding: 24px 0; text-align: center; }
+  @media (max-width: 720px) {
+    form { grid-template-columns: 1fr 1fr; }
+    form input[type=text] { grid-column: 1 / -1; }
+    .meta, .tags, .ev { margin-left: 0; }
+    .scale button span { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Legal Precedent Search</h1>
+    <p id="sub">InLegalBERT + BM25 hybrid retrieval over Supreme Court judgments. Rate each ranking so we can measure what users find useful.</p>
+  </header>
+
+  <form id="f" autocomplete="off">
+    <input type="text" id="q" placeholder='e.g. dowry death u/s 304B IPC   or   "dying declaration" conviction' required>
+    <select id="mode" title="retriever"></select>
+    <select id="k" title="results">
+      <option value="5" selected>top 5</option><option value="10">top 10</option>
+    </select>
+    <label class="alpha" title="dense weight in hybrid">α <input type="number" id="alpha" min="0" max="1" step="0.1"></label>
+    <button class="primary" type="submit">Search</button>
+  </form>
+  <div class="examples">Try:
+    <button type="button">dowry death u/s 304B IPC</button>
+    <button type="button">cheque dishonour Section 138 NI Act</button>
+    <button type="button">"dying declaration" conviction of husband for murder of wife</button>
+    <button type="button">anticipatory bail economic offence</button>
+  </div>
+
+  <div id="qinfo" class="qinfo"></div>
+  <ol id="hits" class="hits"></ol>
+
+  <section id="rate" class="rate" hidden>
+    <h2>How good is this ranking?</h2>
+    <p>0 = bad ranking, 1 = best ranking (the judgment you wanted is at the top).</p>
+    <div class="scale" id="scale"></div>
+    <textarea id="comment" placeholder="Optional: what was missing or wrongly ranked?" maxlength="500"></textarea>
+    <div class="row">
+      <span id="msg" class="msg"></span>
+      <button class="primary" id="send" disabled>Submit feedback</button>
+    </div>
+  </section>
+
+  <details class="summary" id="sumbox">
+    <summary>Feedback so far</summary>
+    <div id="sum"></div>
+  </details>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const LABELS = [[0, "bad"], [0.25, "poor"], [0.5, "fair"], [0.75, "good"], [1, "best"]];
+let searchId = null, rating = null;
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k === "class" ? (e.className = v) : e.setAttribute(k, v);
+  for (const c of kids) if (c != null) e.append(c);
+  return e;
+}
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+async function init() {
+  const c = await api("/api/config");
+  for (const m of c.modes) $("mode").append(el("option", { value: m }, m === "bm25" ? "BM25" : m === "dense" ? "InLegalBERT dense" : "Hybrid"));
+  $("mode").value = c.mode;
+  $("alpha").value = c.alpha;
+  $("sub").textContent = `InLegalBERT + BM25 hybrid retrieval over ${c.n_cases.toLocaleString()} Supreme Court judgments (${c.n_passages.toLocaleString()} passages). Rate each ranking so we can measure what users find useful.`;
+  for (const [v, l] of LABELS) {
+    const b = el("button", { type: "button", "data-v": v }, el("b", {}, String(v)), el("span", {}, l));
+    b.onclick = () => { rating = v; document.querySelectorAll("#scale button").forEach(x => x.classList.toggle("sel", x === b)); $("send").disabled = false; };
+    $("scale").append(b);
+  }
+  document.querySelectorAll(".examples button").forEach(b => b.onclick = () => { $("q").value = b.textContent; search(); });
+  $("mode").onchange = () => { $("alpha").disabled = $("mode").value !== "hybrid"; };
+  $("mode").onchange();
+  renderSummary(await api("/api/summary"));
+  const p = new URLSearchParams(location.search);          // ?q=...&mode=dense&k=10 runs a search on load
+  if (p.get("theme") === "light") document.documentElement.dataset.theme = "light";
+  if (p.get("mode") && c.modes.includes(p.get("mode"))) { $("mode").value = p.get("mode"); $("mode").onchange(); }
+  if (["5", "10"].includes(p.get("k"))) $("k").value = p.get("k");
+  if (p.get("q")) { $("q").value = p.get("q"); search(); }
+}
+
+async function search() {
+  const query = $("q").value.trim();
+  if (!query) return;
+  $("hits").replaceChildren(el("li", { class: "empty" }, "Searching…"));
+  $("qinfo").replaceChildren();
+  $("rate").hidden = true;
+  try {
+    const r = await api("/api/search", { query, mode: $("mode").value, k: +$("k").value, alpha: $("alpha").value });
+    searchId = r.search_id; rating = null;
+    renderQuery(r); renderHits(r.hits);
+    document.querySelectorAll("#scale button").forEach(x => x.classList.remove("sel"));
+    $("send").disabled = true; $("comment").value = ""; $("msg").textContent = ""; $("msg").className = "msg";
+    $("rate").hidden = r.hits.length === 0;
+  } catch (e) {
+    $("hits").replaceChildren(el("li", { class: "empty" }, "Error: " + e.message));
+  }
+}
+
+function renderQuery(r) {
+  const q = r.query, c = r.config;
+  const parts = [
+    el("span", {}, "type ", el("b", {}, q.type)),
+    el("span", {}, "retriever ", el("b", {}, c.mode + (c.mode === "hybrid" ? ` (α=${c.alpha}, ${c.fusion})` : ""))),
+    el("span", {}, `${r.ms} ms`),
+  ];
+  if (q.citations.length) parts.push(el("span", {}, "citations ", ...q.citations.map(t => el("code", {}, t))));
+  if (q.phrases.length) parts.push(el("span", {}, "phrases ", ...q.phrases.map(t => el("code", {}, `"${t}"`))));
+  $("qinfo").replaceChildren(...parts);
+}
+
+function renderHits(hits) {
+  if (!hits.length) return $("hits").replaceChildren(el("li", { class: "empty" }, "No judgments found."));
+  $("hits").replaceChildren(...hits.map(h => {
+    const comp = [];
+    if (h.dense != null) comp.push(`dense cos ${h.dense.toFixed(3)}`);
+    if (h.bm25 != null) comp.push(`BM25 ${h.bm25.toFixed(2)}`);
+    const tags = h.tags.filter(t => t.length <= 40).slice(0, 6);
+    return el("li", { class: "hit" },
+      el("div", { class: "top" }, el("span", { class: "rank" }, String(h.rank)), el("span", { class: "name" }, h.case_name)),
+      el("div", { class: "meta" }, [h.date, `score ${h.score.toFixed(4)}`, ...comp].filter(Boolean).join("  ·  ")),
+      tags.length ? el("div", { class: "tags" }, ...tags.map(t => el("span", {}, t))) : null,
+      ...h.evidence.map(ev => el("div", { class: "ev" }, el("div", { class: "q" }, "Q: " + ev.question), el("div", {}, ev.text))));
+  }));
+}
+
+function renderSummary(s) {
+  const o = s.overall;
+  if (!o.n) return $("sum").replaceChildren(el("p", { class: "empty" }, "No ratings yet."));
+  const pct = (x) => (x * 100).toFixed(0) + "%";
+  const table = (title, rows) => el("table", {},
+    el("tr", {}, el("th", {}, title), el("th", { class: "num" }, "ratings"), el("th", { class: "num" }, "MFS"), el("th", { class: "num" }, "satisfied (≥0.75)")),
+    ...Object.entries(rows).map(([k, v]) => el("tr", {}, el("td", {}, k), el("td", { class: "num" }, v.n), el("td", { class: "num" }, v.mfs.toFixed(3)), el("td", { class: "num" }, pct(v.satisfied)))));
+  $("sum").replaceChildren(
+    el("p", {}, `${o.n} rated rankings · Mean Feedback Score `, el("b", {}, o.mfs.toFixed(3)), ` · satisfied ${pct(o.satisfied)}`),
+    el("p", { class: "msg" }, "Distribution: " + Object.entries(s.distribution).map(([k, v]) => `${k} → ${v}`).join("   ")),
+    table("Retriever", s.by_mode), table("Query type", s.by_query_type));
+}
+
+$("f").onsubmit = (e) => { e.preventDefault(); search(); };
+$("send").onclick = async () => {
+  if (rating == null || !searchId) return;
+  $("send").disabled = true;
+  try {
+    const r = await api("/api/feedback", { search_id: searchId, rating, comment: $("comment").value });
+    searchId = null;
+    $("msg").textContent = `Saved: rating ${rating}. Thank you!`; $("msg").className = "msg ok";
+    renderSummary(r.summary); $("sumbox").open = true;
+  } catch (e) {
+    $("msg").textContent = e.message; $("msg").className = "msg err"; $("send").disabled = false;
+  }
+};
+init();
+</script>
+</body>
+</html>

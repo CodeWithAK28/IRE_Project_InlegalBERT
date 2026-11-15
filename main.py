@@ -9,6 +9,8 @@ Legal IR project - InLegalBERT dense + hybrid (dense + BM25) retrieval
     python main.py evaluate                         # BM25 vs dense vs hybrid, writes results/
     python main.py finetune --epochs 1              # optional: adapt InLegalBERT to legal QA
     python main.py evaluate --model models/inlegalbert-legalqa
+    python main.py serve                            # web demo: search + rate the ranking (0..1)
+    python main.py feedback                         # summary of the collected ratings
 
 Data: put preprocessing files at data/IndicLegalQA_preprocessed.json (or pass --data path; .json or .csv).
 """
@@ -25,9 +27,11 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from legal_ir.corpus import load_corpus                      # noqa: E402
+from legal_ir.feedback import RATING_LABELS, FeedbackStore, format_summary, parse_rating  # noqa: E402
 from legal_ir.retriever import LegalRetriever, SearchConfig  # noqa: E402
 
 DEFAULT_DATA = ROOT / "data" / "IndicLegalQA_preprocessed.json"
+DEFAULT_FEEDBACK = ROOT / "feedback" / "feedback.jsonl"
 W = 100
 
 
@@ -102,6 +106,26 @@ def cfg_from_args(args) -> SearchConfig:
     return SearchConfig(mode=mode, alpha=alpha, fusion=fusion, agg=args.agg)
 
 
+def ask_rating(store: FeedbackStore, pq, cfg: SearchConfig, hits) -> None:
+    """Ask the user to rate the ranking just shown; Enter skips."""
+    scale = "  ".join(f"{v:g}={l}" for v, l in RATING_LABELS.items())
+    while True:
+        try:
+            ans = input(f"Rate this ranking [{scale}] (Enter = skip): ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        if not ans:
+            return
+        try:
+            rec = store.add(pq, cfg, hits, parse_rating(ans), source="cli")
+        except ValueError as e:
+            print(f"  {e}")
+            continue
+        print(f"  saved rating {rec['rating']:g} ({RATING_LABELS[rec['rating']]}) -> {store.path}\n")
+        return
+
+
 def cmd_search(args):
     retr = build_retriever(args)
     cfg = cfg_from_args(args)
@@ -117,7 +141,8 @@ def cmd_interactive(args):
     cfg = cfg_from_args(args)
     k = args.k
     print("Type a legal query and press Enter.  Tips: put exact phrases in \"quotes\", cite sections like 'u/s 302 IPC'.")
-    print("Commands:  :mode dense|bm25|hybrid   :alpha 0.6   :fusion minmax|rrf   :k 10   :compare <query>   :quit\n")
+    print("Commands:  :mode dense|bm25|hybrid   :alpha 0.6   :fusion minmax|rrf   :k 10   :compare <query>   :feedback   :quit\n")
+    store = None if args.no_feedback else FeedbackStore(args.feedback_file)
     while True:
         try:
             q = input("legal-search> ").strip()
@@ -142,6 +167,9 @@ def cmd_interactive(args):
             cfg.fusion = q.split()[-1]; print(f"fusion = {cfg.fusion}"); continue
         if q.startswith(":k"):
             k = int(q.split()[-1]); print(f"k = {k}"); continue
+        if q.startswith(":feedback"):
+            print(format_summary(FeedbackStore(args.feedback_file).summary()) + "\n")
+            continue
         if q.startswith(":compare"):
             query = q[len(":compare"):].strip()
             modes = ["bm25"] if retr.encoder is None else ["bm25", "dense", "hybrid"]
@@ -156,6 +184,8 @@ def cmd_interactive(args):
         pq, hits = retr.search(q, k=k, cfg=cfg)
         print_hits(pq, hits, cfg)
         print(f"({(time.time()-t0)*1000:.0f} ms)\n")
+        if store is not None and hits:
+            ask_rating(store, pq, cfg, hits)
 
 
 def cmd_evaluate(args):
@@ -174,6 +204,17 @@ def cmd_finetune(args):
              batch_size=args.batch_size, device=args.device, max_steps=args.max_steps)
 
 
+def cmd_serve(args):
+    from legal_ir.webapp import serve
+    retr = build_retriever(args)
+    serve(retr, cfg_from_args(args), FeedbackStore(args.feedback_file), host=args.host, port=args.port)
+
+
+def cmd_feedback(args):
+    s = FeedbackStore(args.feedback_file).summary()
+    print(json.dumps(s, indent=2) if args.json else format_summary(s))
+
+
 def main():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--data", help="Preprocessed file (.json or .csv)")
@@ -190,6 +231,8 @@ def main():
     common.add_argument("--fusion", default=None, choices=["minmax", "rrf"])
     common.add_argument("--agg", default="max", choices=["max", "maxsum"])
     common.add_argument("--k", type=int, default=5)
+    common.add_argument("--feedback-file", default=str(DEFAULT_FEEDBACK), help="where ranking ratings are stored (JSONL)")
+    common.add_argument("--no-feedback", action="store_true", help="interactive mode: do not ask for a rating")
 
     p = argparse.ArgumentParser(description="InLegalBERT dense + hybrid legal retrieval", parents=[common])
     sub = p.add_subparsers(dest="cmd")
@@ -205,11 +248,17 @@ def main():
     f.add_argument("--epochs", type=int, default=1)
     f.add_argument("--max-steps", type=int, default=None)
     f.add_argument("--out-model", default=str(ROOT / "models" / "inlegalbert-legalqa"))
+    w = sub.add_parser("serve", parents=[common], help="web demo: search and rate the ranking")
+    w.add_argument("--host", default="127.0.0.1")
+    w.add_argument("--port", type=int, default=8000)
+    fb = sub.add_parser("feedback", parents=[common], help="summary of the collected ranking ratings")
+    fb.add_argument("--json", action="store_true")
     args = p.parse_args()
 
     if args.cmd == "finetune" and args.batch_size == 32:
         args.batch_size = 16
-    {"search": cmd_search, "evaluate": cmd_evaluate, "finetune": cmd_finetune}.get(args.cmd, cmd_interactive)(args)
+    {"search": cmd_search, "evaluate": cmd_evaluate, "finetune": cmd_finetune, "serve": cmd_serve,
+     "feedback": cmd_feedback}.get(args.cmd, cmd_interactive)(args)
 
 
 if __name__ == "__main__":
